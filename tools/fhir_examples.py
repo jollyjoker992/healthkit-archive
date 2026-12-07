@@ -132,13 +132,14 @@ PICK = {
     "Observation-mindful-session": "00000000-0000-4000-8000-000000000401",
     "Observation-blood-pressure": "00000000-0000-4000-8000-000000000501",
     "Observation-sleep": f"{USER}/{DAY}/sleep",
+    "Observation-sleep-stages": f"{USER}/{DAY}/sleep-stages",
     "Observation-workout": "00000000-0000-4000-8000-000000000701",
     "DocumentReference-workout-route": "route/00000000-0000-4000-8000-000000000701",
     "Observation-ecg": "00000000-0000-4000-8000-000000000801",
     "Observation-audiogram": "00000000-0000-4000-8000-000000000901",
 }
 LITERAL = {"Patient": "Patient/example", "Device": "Device/example",
-           "DocumentReference": "DocumentReference/workout-route"}
+           "DocumentReference": "DocumentReference/workout-route", "Observation": "Observation/sleep"}
 
 
 def literal_refs(node):

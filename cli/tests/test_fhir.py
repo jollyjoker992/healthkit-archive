@@ -109,6 +109,17 @@ class Mapping(Ready):
                  for comp in sleep["component"] if any(c["system"] == F.LOINC_SYSTEM for c in comp["code"]["coding"])}
         self.assertEqual(stage, {"93830-8": 60.0, "93831-6": 30.0, "93829-0": 30.0, "93828-2": 10.0})
 
+        timeline = out[f"{self.user}/2026-11-12/sleep-stages"]
+        self.assertEqual([c["code"] for c in timeline["code"]["coding"]], ["sleep-stage-timeline", SLEEP])
+        self.assertEqual(timeline["effectivePeriod"], {"start": "2026-11-11T23:00:00.000+07:00",
+                                                       "end": "2026-11-12T01:10:00.000+07:00"})
+        series = timeline["valueSampledData"]
+        self.assertEqual((series["period"], series["origin"]["unit"]), (60000, "{stage}"))
+        self.assertEqual(series["data"].split(), ["3"] * 60 + ["4"] * 30 + ["5"] * 30 + ["2"] * 10)
+        self.assertEqual(timeline["derivedFrom"][0]["reference"],
+                         f"Observation?identifier={BASE}/identifier/observation|{self.user}/2026-11-12/sleep")
+        self.assertEqual(timeline["device"], sleep["device"])
+
         w = out["WORKOUT-1"]
         self.assertEqual(w["valueQuantity"]["value"], 45.0)
         self.assertIn({"code": {"coding": [{"system": F.LOINC_SYSTEM, "code": "73985-4", "display": "Exercise activity"}]},
@@ -472,6 +483,33 @@ class Round2(LoaderPaths):
         sleep = [r for r in recs if r["identifier"][0]["value"].endswith("/sleep")][0]
         self.assertIn("dataAbsentReason", sleep)
         self.assertNotIn("valueQuantity", sleep)
+
+    def night(self, records: list[tuple]) -> list[dict]:
+        self.sync([{**sample(SLEEP, a, b, value=v), "kind": "category", "value_name": n, "source": src}
+                   for a, b, v, n, src in records])
+        F.map_user(self.store, self.user, BASE)
+        path = self.store.user_dir(self.user) / "fhir/days/2026/2026-11-12.ndjson"
+        return [r for r in map(json.loads, path.read_text().splitlines())
+                if r["identifier"][0]["value"].endswith("/sleep-stages")]
+
+    def test_the_stage_timeline_is_the_chosen_sources_with_gaps_and_without_time_in_bed(self):
+        phone = {"bundle_id": "com.apple.health.PHONE", "name": "iPhone"}
+        (timeline,) = self.night([
+            ("2026-11-11T16:00:00.000Z", "2026-11-11T16:02:30.000Z", 3, "asleepCore", WATCH),
+            ("2026-11-11T16:02:30.000Z", "2026-11-11T16:04:00.000Z", 4, "asleepDeep", WATCH),   # 30 s each: the lower number
+            ("2026-11-11T16:06:00.000Z", "2026-11-11T16:07:20.000Z", 5, "asleepREM", WATCH),    # two minutes of nothing before
+            ("2026-11-11T15:00:00.000Z", "2026-11-11T22:00:00.000Z", 0, "inBed", WATCH),        # overlaps the stages: left out
+            ("2026-11-11T16:00:00.000Z", "2026-11-11T16:03:00.000Z", 2, "awake", phone)])       # another source: not this night's
+        self.assertEqual(timeline["valueSampledData"]["data"], "3 3 3 4 E E 5 5")
+        self.assertEqual(timeline["effectivePeriod"], {"start": "2026-11-11T23:00:00.000+07:00",
+                                                       "end": "2026-11-11T23:07:20.000+07:00"})
+
+    def test_a_night_without_a_stage_record_has_no_timeline(self):
+        self.assertEqual(self.night([("2026-11-11T16:00:00.000Z", "2026-11-11T23:00:00.000Z", 0, "inBed", WATCH)]), [])
+
+    def test_a_source_without_stage_tracking_still_says_when_the_person_slept(self):
+        (timeline,) = self.night([("2026-11-11T16:00:00.000Z", "2026-11-11T16:03:00.000Z", 1, "asleepUnspecified", WATCH)])
+        self.assertEqual(timeline["valueSampledData"]["data"], "1 1 1")
 
     def test_device_names_are_not_replaced_by_bundle_ids(self):
         self.sync([sample("HKQuantityTypeIdentifierRestingHeartRate", "2026-11-12T03:00:00.000Z", value=55, unit="count/min",

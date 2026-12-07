@@ -2,7 +2,7 @@
  "resourceType": "CodeSystem",
  "id": "healthkit-type",
  "url": "https://github.com/jollyjoker992/healthkit-archive/fhir/CodeSystem/healthkit-type",
- "version": "0.6.0",
+ "version": "0.7.0",
  "name": "HealthKitType",
  "title": "Apple HealthKit type identifiers",
  "status": "draft",
@@ -1729,7 +1729,7 @@
     },
     {
      "code": "mapping",
-     "valueString": "One Observation per night (ending on the day): LOINC 93832-4 asleep minutes, with stage components 93831-6 deep, 93830-8 core, 93829-0 REM, 93828-2 awake, and hka-metrics sleep-in-bed / sleep-unspecified."
+     "valueString": "One Observation per night (ending on the day): LOINC 93832-4 asleep minutes, with stage components 93831-6 deep, 93830-8 core, 93829-0 REM, 93828-2 awake, and hka-metrics sleep-in-bed / sleep-unspecified; and one more with the stages minute by minute (hka-metrics sleep-stage-timeline, valueSampledData)."
     }
    ]
   },

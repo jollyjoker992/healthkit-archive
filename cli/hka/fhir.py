@@ -17,6 +17,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import math
 import os
 import time
 import urllib.error
@@ -33,7 +34,7 @@ from . import days as D
 from .build import read_lines
 from .store import Store, atomic_write, instant, read_json, write_json
 
-MAPPING_VERSION = "0.6.0"
+MAPPING_VERSION = "0.7.0"
 DEFAULT_BASE = "https://github.com/jollyjoker992/healthkit-archive/fhir"
 UCUM = "http://unitsofmeasure.org"
 LOINC_SYSTEM = "http://loinc.org"
@@ -151,6 +152,12 @@ METRICS = {
         "sleep", "Asleep, stage not specified", "min", "Quantity", "summary.json sleep.stages_min.asleepUnspecified",
         "Minutes recorded as HKCategoryValueSleepAnalysis.asleepUnspecified (asleep, with no stage) for the night "
         "ending on this day. Sources without stage tracking (older watches, phones, many third-party apps) write only this."),
+    "sleep-stage-timeline": Metric(
+        "sleep", "Sleep stages, minute by minute", "{stage}", "SampledData", "HKCategoryTypeIdentifierSleepAnalysis.ndjson",
+        "The night ending on this day, one slot per minute from the first stage record of the chosen sleep source to "
+        "its last. Each slot is the stage that covers most of that minute, as the number HealthKit gives it "
+        "(HKCategoryValueSleepAnalysis): 1 asleep with no stage, 2 awake, 3 core (light) sleep, 4 deep sleep, "
+        "5 REM sleep; E where the source recorded no stage. Time in bed (0) is left out: it overlaps the stages."),
     "workout-distance": Metric(
         "workout", "Workout distance", "m", "Quantity", "HKWorkoutTypeIdentifier stats.HKQuantityTypeIdentifierDistance*",
         "Total distance of the workout: the largest of its distance statistics (walking/running, cycling, swimming, "
@@ -219,7 +226,9 @@ DAILY_ONLY = set(D.CUMULATIVE) | {D.HEART_RATE}
 
 BP_MEMBERS = {"HKQuantityTypeIdentifierBloodPressureSystolic", "HKQuantityTypeIdentifierBloodPressureDiastolic"}
 
-# Sleep stage name -> LOINC (nightly totals; the per-interval timeline stays in the day folder).
+# Sleep stage name -> its number in the minute-by-minute timeline (HealthKit's own; inBed overlaps the stages).
+SLEEP_STAGE_NUMBERS = {"asleepUnspecified": 1, "awake": 2, "asleepCore": 3, "asleepDeep": 4, "asleepREM": 5}
+# Sleep stage name -> LOINC (nightly totals; the timeline is hka-metrics sleep-stage-timeline).
 SLEEP_STAGES = {"asleepDeep": "93831-6", "asleepCore": "93830-8", "asleepREM": "93829-0", "awake": "93828-2"}
 
 
@@ -341,6 +350,32 @@ class Mapper:
         if text is not None:
             return {"code": code, "valueCodeableConcept": {"text": text}}
         return None
+
+    def sleep_timeline(self, recs: list[dict], device: dict | None) -> None:
+        """The night's stages minute by minute, from the chosen source's records (the ones the totals count)."""
+        spans = []
+        for r in recs:
+            raw = r.get("value")
+            name = (r.get("value_name") if isinstance(r.get("value_name"), str)
+                    else D.SLEEP_VALUES.get(raw) if type(raw) is int else None)
+            start, end = parse_instant(r["start"]), parse_instant(r["end"])
+            if name in SLEEP_STAGE_NUMBERS and end > start:
+                spans.append((start, end, SLEEP_STAGE_NUMBERS[name]))
+        if not spans:
+            return
+        first, last = min(a for a, _, _ in spans), max(b for _, b, _ in spans)
+        slots: list[dict[int, float]] = [defaultdict(float) for _ in range(math.ceil((last - first).total_seconds() / 60))]
+        for start, end, stage in spans:
+            a, b = (start - first).total_seconds(), (end - first).total_seconds()
+            for i in range(int(a // 60), min(len(slots), math.ceil(b / 60))):
+                slots[i][stage] += min(b, (i + 1) * 60) - max(a, i * 60)
+        # most of the minute wins; a tie goes to the lower number
+        data = " ".join(str(max(sorted(s), key=s.get)) if s else "E" for s in slots)
+        self.observation(self.key("sleep-stages"), self.code([], D.SLEEP, "sleep-stage-timeline"),
+                         {"effectivePeriod": {"start": self.local_iso(first), "end": self.local_iso(last)}},
+                         value={"valueSampledData": {"origin": quantity(0, "{stage}"), "period": 60000, "dimensions": 1,
+                                                     "data": data}},
+                         device=device, derivedFrom=[self.ref("Observation", "observation", self.key("sleep"))])
 
     # -- the day ------------------------------------------------------------------------
     def run(self) -> list[dict]:
@@ -488,8 +523,10 @@ class Mapper:
         value = ({"valueQuantity": quantity(round(asleep, 1), "min")} if has_asleep and isinstance(asleep, (int, float))
                  else {"dataAbsentReason": {"coding": [{"system": "http://terminology.hl7.org/CodeSystem/data-absent-reason",
                                                          "code": "unknown"}]}})
+        device = self.source_ref(s["source"]) if s.get("source") not in (None, "?") else None
         self.observation(self.key("sleep"), self.code(["93832-4"], D.SLEEP), effective, value=value, components=comps,
-                         device=self.source_ref(s["source"]) if s.get("source") not in (None, "?") else None)
+                         device=device)
+        self.sleep_timeline(recs, device)
         if s.get("source") not in (None, "?"):
             self.sources.setdefault(s["source"], s["source"])
 
@@ -728,7 +765,8 @@ def hk_mapping(t: str) -> str:
         return "Not mapped on its own: a component (LOINC 8480-6 / 8462-4) of the blood-pressure Observation."
     if t == D.SLEEP:
         return ("One Observation per night (ending on the day): LOINC 93832-4 asleep minutes, with stage components "
-                "93831-6 deep, 93830-8 core, 93829-0 REM, 93828-2 awake, and hka-metrics sleep-in-bed / sleep-unspecified.")
+                "93831-6 deep, 93830-8 core, 93829-0 REM, 93828-2 awake, and hka-metrics sleep-in-bed / sleep-unspecified; "
+                "and one more with the stages minute by minute (hka-metrics sleep-stage-timeline, valueSampledData).")
     if t == "HKCorrelationTypeIdentifierBloodPressure":
         return "One Observation per reading: LOINC 85354-9 panel with 8480-6 systolic and 8462-4 diastolic components."
     if t == D.WORKOUT:

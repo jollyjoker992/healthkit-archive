@@ -1,4 +1,4 @@
-# FHIR mapping (version 0.6.0)
+# FHIR mapping (version 0.7.0)
 
 How the processor's day folders (`users/<user>/days/YYYY/YYYY-MM-DD/`) become FHIR R4 resources. This is
 the specification that `hka fhir map` implements (`cli/hka/fhir.py`). FHIR is a view: it can be rebuilt
@@ -163,8 +163,14 @@ chosen sleep source in `summary.json` (one source, so a watch and a sleep app ar
 | component | `sleep-in-bed` | `min` | `inBed` |
 | component | `sleep-unspecified` | `min` | `asleepUnspecified` |
 
-Stage components also carry `code.text` with the HealthKit stage name. The per-interval timeline stays in
-the day folder (`HKCategoryTypeIdentifierSleepAnalysis.ndjson`).
+Stage components also carry `code.text` with the HealthKit stage name.
+
+The night's timeline (since 0.7.0) is a second Observation, identifier `<user_id>/<day>/sleep-stages`, code
+`sleep-stage-timeline`, `derivedFrom` the night's Observation, from the same chosen source:
+`valueSampledData` with one slot per minute from the first stage record to the last (`effectivePeriod`), see
+"Time series". A night with only time in bed has none. The records themselves, with their exact times, stay
+in the day folder (`HKCategoryTypeIdentifierSleepAnalysis.ndjson`). Example:
+[`Observation-sleep-stages.json`](../fhir/examples/Observation-sleep-stages.json).
 
 ## Workouts and routes
 
@@ -244,6 +250,7 @@ All are LOINC "Hearing threshold Ear - left|right --<n> Hz" (class AUDIO, checke
 | Series | Encoding |
 |---|---|
 | Heart rate (`hr-minute-mean`) | One slot per minute of the local day: 1440, or 1380/1500 on daylight-saving days. Each slot is the mean of all samples (every source) starting in that minute, one decimal; `E` where there is none. `origin` 0 `/min`, `period` 60000. [Example](../fhir/examples/Observation-heart-rate-minutes.json). |
+| Sleep stages (`sleep-stage-timeline`) | One slot per minute from the first stage record of the night's chosen source to its last. Each slot is the stage covering most of that minute (a tie: the lower number), as HealthKit's number: 1 asleep with no stage, 2 awake, 3 core (light), 4 deep, 5 REM; `E` where no stage was recorded. Time in bed is left out (it overlaps the stages). `origin` 0 `{stage}`, `period` 60000. |
 | ECG voltage | The recording's own sampling rate (`period` = 1000 / Hz ms). `E` for a missing value. |
 
 The raw heart-rate samples (with their exact times and sources) stay in the day folder.
@@ -262,6 +269,7 @@ version. The full definitions are in the CodeSystem (`CodeSystem/$lookup` on the
 | Heart | `hr-minute-mean` | Heart rate, 1-minute means | `/min` | SampledData |
 | Sleep | `sleep-in-bed` | Time in bed | `min` | Quantity |
 | Sleep | `sleep-unspecified` | Asleep, stage not specified | `min` | Quantity |
+| Sleep | `sleep-stage-timeline` | Sleep stages, minute by minute | `{stage}` | SampledData |
 | Workout | `workout-distance` | Workout distance | `m` | Quantity |
 | Electrocardiogram | `ecg-lead-i` | ECG voltage, lead I (Apple Watch) | `uV` | SampledData |
 | Electrocardiogram | `ecg-classification` | ECG classification | | CodeableConcept (text) |
@@ -365,7 +373,7 @@ one, including those that also have LOINC.
 | Food correlations | Their nutrient samples are mapped one by one. |
 | Standalone blood-pressure systolic / diastolic samples | They are the correlation's members, mapped there. |
 | Routes without their workout | No workout to attach them to. |
-| Sleep timeline (per interval) | The night's totals are mapped; the intervals stay in the day folder. |
+| Sleep records' exact times, and time-in-bed intervals | The night's totals and its minute-by-minute stages are mapped; the records stay in the day folder. |
 | Census and header records | Bookkeeping for the processor, not measurements. |
 | HealthKit metadata beyond the tables, workout events and sub-activities | Not needed yet; kept in the day folder. |
 | Values whose unit cannot be converted correctly | Counted in `unmapped_samples`. |

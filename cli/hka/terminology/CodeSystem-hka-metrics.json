@@ -2,7 +2,7 @@
  "resourceType": "CodeSystem",
  "id": "hka-metrics",
  "url": "https://github.com/jollyjoker992/healthkit-archive/fhir/CodeSystem/hka-metrics",
- "version": "0.6.0",
+ "version": "0.7.0",
  "name": "HkaMetrics",
  "title": "HealthKit values without a standard code",
  "status": "draft",
@@ -35,7 +35,7 @@
    "description": "Where the value comes from: day-folder file or HealthKit field."
   }
  ],
- "count": 11,
+ "count": 12,
  "concept": [
   {
    "code": "daily-activity",
@@ -204,6 +204,25 @@
       {
        "code": "source",
        "valueString": "summary.json sleep.stages_min.asleepUnspecified"
+      }
+     ]
+    },
+    {
+     "code": "sleep-stage-timeline",
+     "display": "Sleep stages, minute by minute",
+     "definition": "The night ending on this day, one slot per minute from the first stage record of the chosen sleep source to its last. Each slot is the stage that covers most of that minute, as the number HealthKit gives it (HKCategoryValueSleepAnalysis): 1 asleep with no stage, 2 awake, 3 core (light) sleep, 4 deep sleep, 5 REM sleep; E where the source recorded no stage. Time in bed (0) is left out: it overlaps the stages.",
+     "property": [
+      {
+       "code": "unit",
+       "valueString": "{stage}"
+      },
+      {
+       "code": "valueType",
+       "valueString": "SampledData"
+      },
+      {
+       "code": "source",
+       "valueString": "HKCategoryTypeIdentifierSleepAnalysis.ndjson"
       }
      ]
     }
