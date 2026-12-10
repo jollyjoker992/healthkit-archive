@@ -27,8 +27,8 @@ target), with one difference: **everything is encrypted before it leaves the com
   HKA_SETTLE_DAYS=14   # in .env: wait longer, e.g. for a phone that syncs Health late
   ```
 
-  Below 3 days is refused: the app re-sends the last 48 hours every day, which would reopen,
-  re-archive and re-upload days again and again. A longer period only delays the upload.
+  Below 3 days is refused: the app's daily check can still add data of the last 48 hours, which would
+  reopen, re-archive and re-upload days again and again. A longer period only delays the upload.
 - `<key>` changes with the file's content and with the recipients, and binds the user and the day. It is an HMAC keyed with a secret
   derived from `keys/age.txt`, so the provider cannot test a guess at a file against its name.
   A file on a target is never overwritten: a reopened day that becomes final again, a changed extra file or a new recipient

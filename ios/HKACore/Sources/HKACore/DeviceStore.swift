@@ -167,6 +167,21 @@ public final class DeviceStore: @unchecked Sendable {  // immutable root; every 
         try write(Self.encoder.encode(state), to: stateURL)
     }
 
+    // MARK: sent ledger
+
+    var sentURL: URL { root.appendingPathComponent("sent.json") }
+
+    /// Which recent objects this device has already sealed (`Device.sentKey` -> start, Unix seconds).
+    /// Missing or unreadable reads as empty, which only makes the next daily check send its whole window.
+    func loadSent() -> [String: Int] {
+        guard let data = try? Data(contentsOf: sentURL) else { return [:] }
+        return (try? JSONDecoder().decode([String: Int].self, from: data)) ?? [:]
+    }
+
+    func saveSent(_ sent: [String: Int]) throws {
+        try write(JSONEncoder().encode(sent), to: sentURL)
+    }
+
     /// Forget everything (new device after a restore or a recovery re-enrolment).
     public func wipe() throws {
         if fm.fileExists(atPath: root.path) { try fm.removeItem(at: root) }

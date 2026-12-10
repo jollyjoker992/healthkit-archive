@@ -174,7 +174,44 @@ public actor Device {
         state.lastSealedSeq = seq
         state.lastSealedManifestSHA = manifest.sha256
         try save()
+        // After the batch is durable: a crash in between only makes the daily check send these once more.
+        try? remember(records, now: now)
         return [entry]
+    }
+
+    // MARK: sent ledger (daily check)
+
+    /// The daily check looks this far back for objects the anchored queries missed.
+    static let checkWindow: TimeInterval = 48 * 3600
+    /// How long a sealed object is remembered, by its start. Longer than the window, so an object is
+    /// known for as long as the daily check can see it.
+    static let sentKept: TimeInterval = 72 * 3600
+
+    /// A data record's identity as processors see it (spec/records.md: `uuid` and `part`), shortened.
+    /// nil for records that are not objects (`deleted`, `profile`, `census`).
+    static func sentKey(_ record: [String: Any]) -> String? {
+        guard let kind = record["k"] as? String, kind != "deleted", let uuid = record["uuid"] as? String else { return nil }
+        return Encoding.b64u(Encoding.sha256(Data("\(uuid)|\(jsonInt(record["part"]) ?? 0)".utf8)).prefix(8))
+    }
+
+    /// Note the objects of a sealed batch that the daily check could still see. Only recent ones are
+    /// kept, so the first backup of a long history does not grow the ledger.
+    func remember(_ records: [[String: Any]], now: Date) throws {
+        let cutoff = now.addingTimeInterval(-Self.sentKept)
+        let cutoffText = Encoding.instant(cutoff)  // instants compare as text
+        var sent: [String: Int]?
+        for record in records {
+            guard let key = Self.sentKey(record) else { continue }
+            let start = record["start"] as? String
+            if let start, start < cutoffText { continue }
+            let at = start.flatMap(Encoding.parseInstant) ?? now
+            if sent == nil { sent = store.loadSent() }
+            sent![key] = Int(at.timeIntervalSince1970)
+        }
+        guard var sent else { return }
+        let oldest = Int(cutoff.timeIntervalSince1970)
+        sent = sent.filter { $0.value >= oldest }
+        try store.saveSent(sent)
     }
 
     /// Anchors as of the newest sealed batch, falling back to the committed ones.
@@ -329,8 +366,23 @@ public actor Device {
         }
     }
 
-    /// Daily re-send of the last 48 hours (also the heartbeat), weekly census, and the profile when it
-    /// changes (at least weekly).
+    /// Objects of the last 48 hours that this device has not sealed before: what the anchored queries missed.
+    func unsentRecent(source: HealthSource, now: Date) async -> [[String: Any]] {
+        let sent = store.loadSent()
+        var out: [[String: Any]] = []
+        for type in source.syncTypes() {
+            guard let recent = try? await source.recent(type: type, since: now.addingTimeInterval(-Self.checkWindow)) else {
+                continue
+            }
+            out += recent.filter { r in Self.sentKey(r).map { sent[$0] == nil } ?? true }
+        }
+        return out
+    }
+
+    /// The daily check (also the heartbeat), the weekly census, and the profile when it changes (at
+    /// least weekly). The check reads the last 48 hours again and sends only the objects this device has
+    /// not sealed before, so the relay does not store each day three times; the batch is sealed even
+    /// when it is empty, which tells processors the app is alive.
     func sealDaily(source: HealthSource, now: Date) async throws -> Int {
         var count = 0
         var records: [[String: Any]] = []
@@ -346,11 +398,7 @@ public actor Device {
                 state.lastProfileSHA = sha
             }
         }
-        if resendDue {
-            for type in source.syncTypes() {
-                if let r = try? await source.recent(type: type, since: now.addingTimeInterval(-48 * 3600)) { records += r }
-            }
-        }
+        if resendDue { records += await unsentRecent(source: source, now: now) }
         if resendDue || !records.isEmpty {
             count += try seal(records, reason: "resend", anchors: [:], now: now).count
             if resendDue { state.lastResendAt = now }

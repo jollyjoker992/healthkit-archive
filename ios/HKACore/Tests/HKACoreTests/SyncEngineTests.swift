@@ -131,6 +131,54 @@ final class SyncEngineTests: XCTestCase {
         XCTAssertEqual(batchPuts[1].manifest["prev"] as? String, Encoding.sha256Hex(Encoding.b64uDecode(first.headers["HKA-Manifest"]!)!))
     }
 
+    func testDailyCheckSendsOnlyWhatWasNotSealedBefore() async throws {
+        let seen = hr(1), missed = hr(2)
+        var source = FakeSource(pages: ["HKQuantityTypeIdentifierHeartRate": [HealthPage(records: [seen], anchor: nil, more: false)]])
+        source.recentRecords = [seen, missed]
+        try await skipDaily()
+        try await device.sync(source: source, now: now)  // the anchored query delivers `seen` only
+        var unsent = await device.unsentRecent(source: source, now: now)
+        XCTAssertEqual(unsent.map { $0["uuid"] as? String }, [missed["uuid"] as? String])
+
+        // The next day's check seals the missed object, once; the day after it seals an empty heartbeat.
+        let day: TimeInterval = 86400
+        try await device.sync(source: source, now: now.addingTimeInterval(day))
+        XCTAssertEqual(batchPuts.map(\.seq), [1, 2])
+        unsent = await device.unsentRecent(source: source, now: now.addingTimeInterval(day))
+        XCTAssertTrue(unsent.isEmpty)
+        let size = { (seq: Int) in self.batchPuts.first { $0.seq == seq }!.manifest["size"] as! Int }
+        try await device.sync(source: source, now: now.addingTimeInterval(day + 21 * 3600))
+        XCTAssertEqual(batchPuts.map(\.seq), [1, 2, 3], "a batch is sealed every day even when nothing is new")
+        XCTAssertLessThan(size(3), size(2), "the heartbeat carries no object")
+
+        // A lost ledger only makes the check send its window again.
+        try FileManager.default.removeItem(at: device.store.sentURL)
+        unsent = await device.unsentRecent(source: source, now: now.addingTimeInterval(day))
+        XCTAssertEqual(unsent.count, 2)
+    }
+
+    func testSentLedgerKeepsOnlyRecentObjects() async throws {
+        var old = hr(1)
+        old["start"] = "2026-11-01T01:00:00.000Z"  // history: the daily check can never see it
+        let deleted: [String: Any] = ["k": "deleted", "uuid": UUID().uuidString, "type": "T", "observed_at": "2026-11-13T07:00:00.000Z"]
+        try await device.remember([old, deleted], now: now)
+        XCTAssertTrue(device.store.loadSent().isEmpty)
+        XCTAssertNil(Device.sentKey(deleted))
+        XCTAssertNil(Device.sentKey(["k": "profile"]))
+
+        var part0 = hr(2), part1 = hr(2)
+        part1["uuid"] = part0["uuid"]; part0["part"] = 0; part1["part"] = 1
+        XCTAssertNotEqual(Device.sentKey(part0), Device.sentKey(part1), "parts of a series are separate records")
+        try await device.remember([part0], now: now)
+        XCTAssertEqual(device.store.loadSent().count, 1)
+        try await device.remember([hr(3)], now: now)
+        XCTAssertEqual(device.store.loadSent().count, 2)
+        var later = hr(4)
+        later["start"] = "2026-11-17T01:00:00.000Z"
+        try await device.remember([later], now: now.addingTimeInterval(4 * 86400))
+        XCTAssertEqual(device.store.loadSent().count, 1, "objects older than the window are forgotten")
+    }
+
     func testRetryableErrorKeepsTheBatchAndPermanentErrorHalts() async throws {
         try await skipDaily()
         StubRelay.answer = { _, path, _ in path.contains("/batches/") ? (409, ["error": "grant_unknown", "grant_seq": 0]) : (200, [:]) }

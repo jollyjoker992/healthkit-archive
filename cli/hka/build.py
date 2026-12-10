@@ -36,8 +36,8 @@ from .store import ConfigError, Identity, Store, atomic_write, instant, read_jso
 
 MAX_PLAINTEXT = 256 * 1024 * 1024
 SETTLE = timedelta(days=7)
-# The app re-sends the last 48 hours every day: a shorter period would finalize days that the next
-# re-send reopens (and re-archives, re-uploads).
+# The app's daily check can still add objects of the last 48 hours: a shorter period would finalize
+# days that the next check reopens (and re-archives, re-uploads).
 SETTLE_DAYS_RANGE = (3, 365)
 
 

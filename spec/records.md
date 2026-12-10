@@ -33,8 +33,13 @@ Common conventions:
 ```
 
 - `tz` is the device's IANA time zone when the batch was built.
-- `reason` is one of `sync` (anchored changes), `resend` (daily
-  reconciliation window), `backfill` (history re-send), `census`.
+- `reason` is one of `sync` (anchored changes), `resend` (the daily check:
+  objects of the last 48 hours that the device has not sent before; it is
+  sent every day, with no object when nothing was missed, so a processor can
+  tell a quiet day from an app that stopped), `backfill` (history re-send),
+  `census`. A device MAY send objects it sent before in a `resend` batch
+  (for example after losing its record of them); processors drop them by
+  `uuid`.
 - `counts` is, per `type`, the number of objects in this batch that the census table below would count (each ECG or heartbeat series once, not per part; correlations once, not their members; `deleted`, `route`, `object`, `profile` and `census` records not counted). Types with zero are omitted.
 
 ## sample
@@ -207,7 +212,7 @@ writers.
 
 | Record | HealthKit query |
 |---|---|
-| `sample`, `workout`, `ecg`, `heartbeats`, `object`, `deleted` | `HKAnchoredObjectQuery` per type, from the last committed anchor (reason `sync`, `backfill`); `HKSampleQuery` on start date for the re-send window (reason `resend`) |
+| `sample`, `workout`, `ecg`, `heartbeats`, `object`, `deleted` | `HKAnchoredObjectQuery` per type, from the last committed anchor (reason `sync`, `backfill`); `HKSampleQuery` on start date for the daily check's 48 hours (reason `resend`), of which only objects not sealed before are sent |
 | `sample` `series` | `HKQuantitySeriesSampleQuery` with `includeSample` and `orderByQuantitySampleStartDate`, once per type for up to 500 series samples of a page (`predicateForObjects(with:)`) |
 | `route` | `HKSampleQuery` for `HKSeriesType.workoutRoute()` with `predicateForObjects(from: workout)`, then `HKWorkoutRouteQuery` for the points |
 | `ecg` voltages | `HKElectrocardiogramQuery` |

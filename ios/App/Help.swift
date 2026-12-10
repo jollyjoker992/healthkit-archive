@@ -37,7 +37,7 @@ enum UploadKind: String, CaseIterable, Identifiable {
         switch self {
         case .sync: String(localized: "Anything new in Health since the last upload: steps, heart rate, workouts, sleep and more. Most of your backup is this.")
         case .backfill: String(localized: "All your past Health data, sent again. This only happens after you tap Re-send All History, so a newly added processor can read your older data too.")
-        case .resend: String(localized: "Once a day, the last two days are sent again to fill any gaps. It also tells your family’s computer that this iPhone is still backing up, so it is sent even when nothing is new.")
+        case .resend: String(localized: "Once a day, the app checks the last two days and sends anything that was missed. It also tells the computers that read your backup that this iPhone is still backing up, so it is sent even when nothing is new.")
         case .census: String(localized: "Once a week, a count of how many records you have each day, not the records themselves. Your family’s computer uses it to check that nothing is missing.")
         }
     }

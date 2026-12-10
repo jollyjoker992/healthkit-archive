@@ -899,12 +899,12 @@
         }
       }
     },
-    "Once a day, the last two days are sent again to fill any gaps. It also tells your family’s computer that this iPhone is still backing up, so it is sent even when nothing is new.": {
+    "Once a day, the app checks the last two days and sends anything that was missed. It also tells the computers that read your backup that this iPhone is still backing up, so it is sent even when nothing is new.": {
       "localizations": {
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mỗi ngày một lần, dữ liệu hai ngày gần nhất được gửi lại để bù chỗ có thể bị sót. Việc này cũng báo cho máy tính của gia đình biết iPhone vẫn đang sao lưu, nên vẫn được gửi kể cả khi không có gì mới."
+            "value": "Mỗi ngày một lần, ứng dụng kiểm tra lại hai ngày gần nhất và gửi những gì còn sót. Việc này cũng báo cho các máy tính đọc bản sao lưu biết iPhone vẫn đang sao lưu, nên vẫn được gửi kể cả khi không có gì mới."
           }
         }
       }

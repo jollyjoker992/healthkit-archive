@@ -89,7 +89,7 @@ Headers `HKA-Key` (key id), `HKA-Timestamp`, `HKA-Signature` over `method \n pat
 | `Outbox` | Sealed batches on disk with their pending anchors; background `URLSession` uploads; retry |
 | `Enrollment` | Scan invite QR, register device |
 | `Processors` | Scan processor cards, show fingerprints, add/remove, publish grant |
-| `Reconciler` | Daily re-send window and census |
+| `Reconciler` | Daily check (unsent objects of the last 48 hours, heartbeat) and census |
 | `StatusView` | Home: one status (with the size the relay confirms), processors, a link to Backup Details. Backup Details: what the relay stores, last read and upload, recent uploads, errors, device fingerprint, advanced actions |
 
 ### 3.2 Enrolment
@@ -127,7 +127,7 @@ The first sync is the same loop over the whole history, run in the foreground wi
 - With a single processor, losing that processor's key makes the backup unreadable. The app warns when the list has only one entry and suggests adding a second (for example an offline recovery identity created with `hka init --recovery`).
 
 ### 3.5 Reconciliation
-Anchors are not trusted alone. Once a day the app re-sends every sample from the last 48 hours (duplicates are dropped by UUID in the CLI); this daily batch is also the heartbeat that lets the CLI tell "no new data" from "app stopped". Once a week it sends a census of per-type, per-day counts for the last 30 days, which the CLI compares with its day folders and reports mismatches.
+Anchors are not trusted alone. Once a day the app reads every sample from the last 48 hours again and sends those it has not sealed before; it knows them from a small ledger of the objects sealed in the last 72 hours (`sent.json`: a short hash of each `uuid` and `part`). The relay therefore stores each object once instead of about three times, which matters when storage is limited. A lost ledger only makes the next check send its whole window, and the CLI drops duplicates by UUID. The daily batch is sealed even when it carries no object: it is the heartbeat that lets the CLI tell "no new data" from "app stopped". Once a week it sends a census of per-type, per-day counts for the last 30 days, which the CLI compares with its day folders and reports mismatches.
 
 ### 3.6 Key and file handling
 - Device key: `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`, private-key usage only, no biometric flag. A keychain "interaction not allowed" error means retry later, never regenerate. **[test]** Apple documents this only by implication; confirm signing works on a locked phone.
