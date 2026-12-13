@@ -6,6 +6,7 @@ Two workflows in `.github/workflows/`:
 |---|---|---|---|
 | `ci.yml` (required) | GitHub-hosted Ubuntu | every push to main/master, every pull request, by hand | secret scan, protocol vectors, relay tests and type check, CLI tests on Python 3.11 to 3.14, FHIR terminology and examples, end to end with a real Medplum, workflow and compose checks |
 | `macos.yml` | your self-hosted Mac | only by hand (Actions → "macOS (self-hosted)" → Run workflow) | Swift core tests, app builds, translation check, Swift device → relay → processor, and the Simulator test with real HealthKit data |
+| `testflight.yml` | your self-hosted Mac | only by hand (Actions → "TestFlight (self-hosted)" → Run workflow) | archives the app (Release, team 6AGVNF7VA2) and uploads it to App Store Connect for TestFlight |
 
 Make the `ci.yml` jobs required checks in the branch protection rules. `macos.yml` is never required:
 it needs your Mac to be on.
@@ -26,7 +27,7 @@ only appears once it is on.
 | End to end | Starts the local Medplum stack (`medplum/`, throwaway passwords) and its test project, then `cli/tests/test_e2e_local.py`: invite, enrol, uploads (out of order, repeated), pull and verify, build, FHIR map, validate, load, read back, a deletion travelling to Medplum, retiring a device. The Swift device part is skipped on Linux. |
 | Checks | actionlint (with shellcheck) on the workflows, JSON files parse, the Medplum compose file resolves. |
 
-No job needs a secret. Third-party actions are pinned to commit SHAs.
+No job in `ci.yml` needs a secret. Third-party actions are pinned to commit SHAs.
 
 ## The self-hosted Mac runner
 
@@ -48,6 +49,26 @@ No job needs a secret. Third-party actions are pinned to commit SHAs.
 
 The Simulator test installs the app fresh, writes a known day of data into that Simulator's Health store
 (the app's own samples only; earlier seed data is removed first) and runs for about ten minutes.
+
+## TestFlight
+
+`testflight.yml` archives `com.agentic.hka` with build number = the workflow's run number (an optional
+input sets the version testers see) and uploads it with `xcodebuild -exportArchive` (method
+`app-store-connect`, destination `upload`). Signing is cloud-managed through an App Store Connect API key, so
+no certificate or profile is kept in the repository or on the runner. Once:
+
+1. App Store Connect → Apps → **+** → New App: iOS, bundle ID `com.agentic.hka` (team 6AGVNF7VA2). The
+   first archive with `-allowProvisioningUpdates` registers the App ID with HealthKit; or register it by
+   hand at developer.apple.com with the HealthKit capability (background delivery included).
+2. Users and Access → Integrations → App Store Connect API → Team Keys: generate a key with the **Admin**
+   role (cloud-managed distribution signing needs it) and download the `.p8` (it can be downloaded once).
+3. Repository secrets (Settings → Secrets and variables → Actions): `ASC_KEY_ID` (the key ID),
+   `ASC_ISSUER_ID` (the issuer ID above the key list) and `ASC_KEY_P8` (the whole text of the `.p8`).
+
+It runs on the same self-hosted Mac as `macos.yml`. The key is written to the job's temporary folder and
+deleted at the end, whatever the result. Each build asks about export compliance in App Store Connect
+until the app declares `ITSAppUsesNonExemptEncryption`; the app encrypts with age and signs with P-256,
+so answer that for your situation. TestFlight builds expire after 90 days.
 
 ## Running the same checks locally
 

@@ -60,17 +60,20 @@ After changing UI text, build and check that every string has a translation:
 python3 ios/tools/check-strings.py <derived data folder>   # the -derivedDataPath you built with
 ```
 
-To see the app in Vietnamese in the Simulator: `xcrun simctl launch <sim> app.hka.healthbackup -AppleLanguages "(vi)" -AppleLocale vi_VN`.
+To see the app in Vietnamese in the Simulator: `xcrun simctl launch <sim> com.agentic.hka -AppleLanguages "(vi)" -AppleLocale vi_VN`.
 
 ## On a phone
 
-1. Open `HealthBackup.xcodeproj`, set your team and a bundle identifier you own (`app.hka.healthbackup` is a
-   placeholder), and enable the HealthKit capability with background delivery. Apple lists HealthKit as
+1. The project signs as `com.agentic.hka` with the paid team 6AGVNF7VA2 (Hieu Pham, Individual). To build
+   under another team, set your team and a bundle identifier you own, and enable the HealthKit capability
+   with background delivery. Changing the bundle identifier makes a different app: its keychain is empty,
+   so a phone that switches gets a new device key and has to enrol again. Apple lists HealthKit as
    available to free accounts (Personal Team) too
    ([supported capabilities](https://developer.apple.com/help/account/reference/supported-capabilities-ios));
    free signing lasts 7 days, and a free profile does include background delivery (checked 2026-11-27).
 2. Distribute to family phones with ad hoc or TestFlight (see docs/design.md 3.7; TestFlight builds stop
    after 90 days, and the daily heartbeat makes that visible in `hka status`).
+   `.github/workflows/testflight.yml` archives and uploads a TestFlight build (docs/ci.md, "TestFlight").
 
 ### Sideloading with SideStore (free Apple Account)
 
@@ -87,7 +90,7 @@ when the first sideloaded build expired unrefreshed (2026-11):
 - In SideStore, turn off On-Device Anisette (its provisioning gets HTTP 401 from Apple) and keep a remote
   anisette server.
 - If the Apple Account belongs to several developer teams, choose the Personal Team when SideStore asks, and
-  keep it: the team ID is part of the bundle ID (`app.hka.healthbackup.<TEAM>`), so another team installs a
+  keep it: the team ID is part of the bundle ID (`com.agentic.hka.<TEAM>`), so another team installs a
   different app, which is a new device. iloader cannot choose a team (it takes the first), so use it only to
   get SideStore onto the phone and to place the pairing file; SideStore then re-signs itself under the
   chosen team. Install or update apps, SideStore included, through SideStore's **+**.

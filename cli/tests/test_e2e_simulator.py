@@ -39,7 +39,7 @@ from hkacommon.keys import SigningKey
 from e2e_support import REPO, LocalRelay, Medplum, map_and_validate, medplum_settings
 
 PROJECT = REPO / "ios" / "HealthBackup.xcodeproj"
-BUNDLE = "app.hka.healthbackup"
+BUNDLE = "com.agentic.hka"
 DAY = "2026-11-10"  # DebugSeed.day
 TEST = "HealthBackupUITests/SimulatorEndToEndTests"
 

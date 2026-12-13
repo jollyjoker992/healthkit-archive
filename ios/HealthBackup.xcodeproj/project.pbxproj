@@ -215,7 +215,7 @@
 				CODE_SIGN_ENTITLEMENTS = AppSupport/HealthBackup.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = 6AGVNF7VA2;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = AppSupport/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Health Backup";
@@ -231,7 +231,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = app.hka.healthbackup;
+				PRODUCT_BUNDLE_IDENTIFIER = com.agentic.hka;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
@@ -245,7 +245,7 @@
 				CODE_SIGN_ENTITLEMENTS = AppSupport/HealthBackup.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = 6AGVNF7VA2;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = AppSupport/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Health Backup";
@@ -260,7 +260,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = app.hka.healthbackup;
+				PRODUCT_BUNDLE_IDENTIFIER = com.agentic.hka;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
@@ -312,11 +312,11 @@
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = 6AGVNF7VA2;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = app.hka.healthbackup.uitests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.agentic.hka.uitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
@@ -330,11 +330,11 @@
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = 6AGVNF7VA2;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = app.hka.healthbackup.uitests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.agentic.hka.uitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;

@@ -1,0 +1,100 @@
+name: TestFlight (self-hosted)
+
+# Archives the iOS app and uploads it to App Store Connect, where it appears in TestFlight once Apple has
+# processed it. Runs only when started by hand (Actions → "TestFlight (self-hosted)" → Run workflow).
+#
+# Signing is cloud-managed with an App Store Connect API key: no certificate or profile is stored in the
+# repository or on the runner. Requirements (see docs/ci.md, "TestFlight"):
+# - the self-hosted Mac runner of macos.yml (labels self-hosted, macOS, ARM64) with Xcode
+# - an app record in App Store Connect for com.agentic.hka (team 6AGVNF7VA2)
+# - repository secrets ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8 (the .p8 file's text) of an API key with
+#   the Admin role, so Xcode may create the distribution certificate and profile
+
+on:
+  workflow_dispatch:
+    inputs:
+      marketing_version:
+        description: Version shown to testers (CFBundleShortVersionString); empty keeps the project's
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    name: Archive and upload to TestFlight
+    runs-on: [self-hosted, macOS, ARM64]
+    timeout-minutes: 45
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      MARKETING_VERSION_INPUT: ${{ inputs.marketing_version }}
+      # Every upload needs a build number higher than the last; the run number only grows.
+      BUILD_NUMBER: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: API key
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          if [ -z "$ASC_KEY_ID" ] || [ -z "$ASC_ISSUER_ID" ] || [ -z "$ASC_KEY_P8" ]; then
+            echo "::error::Set the repository secrets ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8 (docs/ci.md, TestFlight)"
+            exit 1
+          fi
+          WORK="$RUNNER_TEMP/testflight"
+          rm -rf "$WORK" && mkdir -p "$WORK"
+          umask 077
+          printf '%s\n' "$ASC_KEY_P8" > "$WORK/AuthKey.p8"
+          echo "WORK=$WORK" >> "$GITHUB_ENV"
+
+      - name: Archive (Release, team 6AGVNF7VA2)
+        working-directory: ios
+        run: |
+          xcodebuild -version
+          extra=()
+          if [ -n "$MARKETING_VERSION_INPUT" ]; then
+            extra+=("MARKETING_VERSION=$MARKETING_VERSION_INPUT")
+          fi
+          xcodebuild -project HealthBackup.xcodeproj -scheme HealthBackup -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$WORK/HealthBackup.xcarchive" \
+            -derivedDataPath "$WORK/derived" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$WORK/AuthKey.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" "${extra[@]}" \
+            archive
+
+      - name: Upload to App Store Connect
+        run: |
+          cat > "$WORK/ExportOptions.plist" <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>6AGVNF7VA2</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>uploadSymbols</key><true/>
+          </dict>
+          </plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$WORK/HealthBackup.xcarchive" \
+            -exportOptionsPlist "$WORK/ExportOptions.plist" -exportPath "$WORK/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$WORK/AuthKey.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          echo "Uploaded build $BUILD_NUMBER of com.agentic.hka; TestFlight shows it once Apple has processed it." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove the API key and build folder
+        if: always()
+        run: rm -rf "${WORK:-$RUNNER_TEMP/testflight}"
