@@ -34,7 +34,14 @@ No job in `ci.yml` needs a secret. Third-party actions are pinned to commit SHAs
 1. In the repository: Settings → Actions → Runners → New self-hosted runner → macOS, ARM64. Follow the
    download and `./config.sh` steps; keep the default labels (`self-hosted`, `macOS`, `ARM64`).
 2. Run it as your user: `./run.sh` in Terminal, or `./svc.sh install` (a LaunchAgent). The Simulator
-   belongs to the user the runner runs as.
+   belongs to the user the runner runs as. For `testflight.yml`, which signs with your login keychain, a
+   LaunchAgent must run in your login session: `svc.sh install` writes `SessionCreate = true` into
+   `~/Library/LaunchAgents/actions.runner.<owner>-<repo>.<name>.plist`, which gives the runner its own
+   security session where `codesign` fails with `errSecInternalComponent`. Remove it, then restart:
+   `plutil -remove SessionCreate <that plist> && ./svc.sh stop && ./svc.sh start`.
+   The repository is public, so keep Settings → Actions → General → "Approval for running fork pull
+   request workflows" at **Require approval for all external contributors**: a fork's pull request could
+   otherwise change a workflow to run on this Mac.
 3. The Mac needs Xcode with an iOS Simulator runtime, **with its first-launch components installed**:
    `sudo xcodebuild -runFirstLaunch` once, and again after every Xcode or macOS update
    (`xcodebuild -checkFirstLaunchStatus` exits 0 when they are current). Without them Xcode cannot start
