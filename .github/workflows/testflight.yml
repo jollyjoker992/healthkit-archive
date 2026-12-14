@@ -87,6 +87,9 @@ jobs:
           </dict>
           </plist>
           PLIST
+          # Xcode packages the IPA with Apple's rsync; a Homebrew rsync earlier in PATH makes it fail
+          # with "Copy failed" (rsync: syntax or usage error).
+          export PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
           xcodebuild -exportArchive -archivePath "$WORK/HealthBackup.xcarchive" \
             -exportOptionsPlist "$WORK/ExportOptions.plist" -exportPath "$WORK/export" \
             -allowProvisioningUpdates \
